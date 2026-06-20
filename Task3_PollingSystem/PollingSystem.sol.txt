@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract PollingSystem {
+    
+    struct Poll {
+        string title;
+        string[] options;
+        uint256 endTime;
+        bool exists;
+        // Option index => Vote Count mapping tracking inside poll
+        mapping(uint256 => uint256) voteCounts;
+        // Voter address => Has voted status
+        mapping(address => bool) hasVoted;
+    }
+
+    // Keep track of total polls created to generate IDs
+    uint256 public pollCount;
+    mapping(uint256 => Poll) private polls;
+
+    // Custom events for front-end transparency
+    event PollCreated(uint256 indexed pollId, string title, uint256 endTime);
+    event VoteCast(uint256 indexed pollId, address indexed voter, uint256 optionIndex);
+
+    // Create a new poll structure tracking options and duration
+    function createPoll(string memory _title, string[] memory _options, uint256 _durationInSeconds) public {
+        require(_options.length >= 2, "Poll must have at least 2 options.");
+        
+        pollCount++;
+        Poll storage newPoll = polls[pollCount];
+        newPoll.title = _title;
+        newPoll.options = _options;
+        newPoll.endTime = block.timestamp + _durationInSeconds;
+        newPoll.exists = true;
+
+        emit PollCreated(pollCount, _title, newPoll.endTime);
+    }
+
+    // Vote functionality with time and duplication guards
+    function vote(uint256 _pollId, uint256 _optionIndex) public {
+        Poll storage targetPoll = polls[_pollId];
+        
+        require(targetPoll.exists, "Poll does not exist.");
+        require(block.timestamp < targetPoll.endTime, "The poll timeline has ended.");
+        require(!targetPoll.hasVoted[msg.sender], "You have already voted on this poll.");
+        require(_optionIndex < targetPoll.options.length, "Invalid option choice selected.");
+
+        targetPoll.hasVoted[msg.sender] = true;
+        targetPoll.voteCounts[_optionIndex]++;
+
+        emit VoteCast(_pollId, msg.sender, _optionIndex);
+    }
+
+    // Get vote count for a specific option inside a poll
+function getVotes(uint256 _pollId, uint256 _optionIndex) public view returns (uint256) {
+        require(polls[_pollId].exists, "Poll does not exist.");
+        return polls[_pollId].voteCounts[_optionIndex];
+    }
+
+    // Process options to evaluate the current winning choice index
+    function determineWinningOption(uint256 _pollId) public view returns (string memory winningOptionText) {
+        Poll storage targetPoll = polls[_pollId];
+        require(targetPoll.exists, "Poll does not exist.");
+        require(block.timestamp >= targetPoll.endTime, "Poll is still actively running.");
+
+        uint256 highestVotes = 0;
+        uint256 winningIndex = 0;
+
+        for (uint256 i = 0; i < targetPoll.options.length; i++) {
+            if (targetPoll.voteCounts[i] > highestVotes) {
+                highestVotes = targetPoll.voteCounts[i];
+                winningIndex = i;
+            }
+        }
+        return targetPoll.options[winningIndex];
+    }
+}

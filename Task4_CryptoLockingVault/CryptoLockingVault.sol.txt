@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract CryptoLockingVault {
+
+    struct VaultDeposit {
+        uint256 balance;
+        uint256 unlockTime;
+    }
+
+    // Map account address directly to their lock structure setup
+    mapping(address => VaultDeposit) public vaults;
+
+    event FundsLocked(address indexed user, uint256 amount, uint256 unlockTime);
+    event FundsWithdrawn(address indexed user, uint256 amount);
+
+    // Deposit funds and set a time-lock lock duration parameters
+    function depositFunds(uint256 _lockDurationSeconds) public payable {
+        require(msg.value > 0, "Must deposit an amount greater than 0.");
+        require(vaults[msg.sender].balance == 0, "Active vault exists. Withdraw first.");
+
+        vaults[msg.sender] = VaultDeposit({
+            balance: msg.value,
+            // block.timestamp reads current execution time on-chain
+            unlockTime: block.timestamp + _lockDurationSeconds
+        });
+
+        emit FundsLocked(msg.sender, msg.value, vaults[msg.sender].unlockTime);
+    }
+
+    // Secure withdrawal validation check
+    function withdraw() public {
+        VaultDeposit storage userVault = vaults[msg.sender];
+
+        require(userVault.balance > 0, "No locked funds available.");
+        require(block.timestamp >= userVault.unlockTime, "Your funds are still locked.");
+
+        uint256 contractPayoutAmount = userVault.balance;
+        
+        // Reset state before sending to protect against reentrancy vectors
+        userVault.balance = 0;
+        userVault.unlockTime = 0;
+
+        // Send funds back to caller
+        (bool success, ) = payable(msg.sender).call{value: contractPayoutAmount}("");
+        require(success, "Transfer failed");
+                emit FundsWithdrawn(msg.sender, contractPayoutAmount);
+    }
+
+    // Helper visibility reading function
+    function getTimeRemaining(address _user) public view returns (uint256) {
+        if (block.timestamp >= vaults[_user].unlockTime) {
+            return 0;
+        }
+        return vaults[_user].unlockTime - block.timestamp;
+    }
+}

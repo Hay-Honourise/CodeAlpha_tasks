@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract SimpleStorage {
+    // An integer variable to store the value
+    // Making it 'public' automatically creates a getter function to read it
+    int256 public storedValue;
+
+    // Function to increase the value by 1
+    function increment() public {
+        storedValue += 1;
+    }
+
+    // Function to decrease the value by 1
+    function decrement() public {
+        storedValue -= 1;
+    }
+
+    // Explicit read function (Optional, as making the variable public already handles this)
+    function getValue() public view returns (int256) {
+        return storedValue;
+    }
+}

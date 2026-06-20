@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract MultiSend {
+
+    // Payable function allows the contract to accept Ether during execution
+    function multiSendEth(address payable[] memory targets) public payable {
+        uint256 totalAddresses = targets.length;
+        
+        // Validation: Ensure at least one recipient exists and funds are sent
+        require(totalAddresses > 0, "Must provide at least one recipient address.");
+        require(msg.value > 0, "Must send some Ether to distribute.");
+
+        // Calculate equal division of the sent Ether amount
+        uint256 amountPerRecipient = msg.value / totalAddresses;
+        require(amountPerRecipient > 0, "Sent Ether amount is too low to divide.");
+
+       // Loop through the array to transfer equal shares to each address safely
+for (uint256 i = 0; i < totalAddresses; i++) {
+    // .call{value: amount}() is the modern standard for transferring Ether
+    // It returns a boolean 'success' flag which we validate with a require statement
+    (bool success, ) = targets[i].call{value: amountPerRecipient}("");
+    require(success, "Transfer failed.");
+}
+    }
+}
